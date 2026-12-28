@@ -1,0 +1,4 @@
+node_modules/
+captures/
+products.json
+.DS_Store

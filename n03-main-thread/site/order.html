@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Order</title>
+<pre id="out"></pre>
+<script>
+// Which runs first? A task (setTimeout 0), a microtask (promise), and the next frame (requestAnimationFrame).
+const log = (t) => { document.getElementById('out').textContent += t + '\n'; (window.__order ||= []).push(t); };
+log('1. script starts');
+setTimeout(() => log('5. setTimeout (task)'), 0);
+requestAnimationFrame(() => log('rAF (before the next paint)'));
+Promise.resolve().then(() => log('3. promise (microtask)'));
+queueMicrotask(() => log('4. queueMicrotask (microtask)'));
+log('2. script ends');
+</script>
