@@ -7,7 +7,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {extname, join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const site = join(dirname(fileURLToPath(import.meta.url)), 'site');
-const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json'};
+const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jsx': 'text/javascript; charset=utf-8'};
 const files = new Map(readdirSync(site).map((n) => ['/' + n, {body: readFileSync(join(site, n)), type: TYPES[extname(n)] ?? 'application/octet-stream'}]));
 const PORT = Number(process.env.PORT ?? 8613);
 createServer((req, res) => {

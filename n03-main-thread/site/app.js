@@ -6,6 +6,8 @@
 //   worker    the search runs in a Web Worker; the main thread still draws every match
 //   virtual   only the ~25 rows you can see are drawn
 //   best      worker + virtual
+//   noread    like slow, but without the size read, so layout happens in the frame (not inside the handler)
+//   top50     like slow, but draw only the best 50 matches, with a 'see all' line
 import {search, rowHtml, score, clean} from './search.js';
 import {lab} from './measure.js';
 
@@ -23,17 +25,17 @@ const showCount = (n) => {
 };
 
 // Draw every result: build the HTML, put the rows in the page, then lay them out.
-function drawAll(results, searchMs = 0) {
+function drawAll(results, searchMs = 0, total = results.length) {
   const a = performance.now();
   const html = results.map(rowHtml).join('');
   const b = performance.now();
   $list.style.height = '';
   $list.innerHTML = html;
   const c = performance.now();
-  void $list.offsetHeight; // reading a size forces layout now, so we can time it
+  if (V !== 'noread') void $list.offsetHeight; // reading a size forces layout now, so we can time it
   const d = performance.now();
   lab.parts.push({n: results.length, search: searchMs, buildHtml: b - a, insert: c - b, layout: d - c});
-  showCount(results.length);
+  showCount(total);
 }
 
 function timedSearch() {
@@ -42,7 +44,7 @@ function timedSearch() {
   return [results, performance.now() - a];
 }
 
-// Fix 4 · virtual list: a tall empty list; only the rows in view are real elements.
+// Fix 02 · virtual list: a tall empty list; only the rows in view are real elements.
 const ROW = 38;
 let vres = [];
 function drawVisible() {
@@ -80,6 +82,17 @@ run.slow = () => {
   finish();
 };
 
+run.noread = run.slow;
+
+// Fix 01 · top 50: sort by best match (search already does), draw only the first 50.
+run.top50 = () => {
+  lab.searches++;
+  const [results, ms] = timedSearch();
+  drawAll(results.slice(0, 50), ms, results.length);
+  if (results.length > 50) $list.insertAdjacentHTML('beforeend', `<li class="all">see all ${results.length.toLocaleString('en-IN')} results</li>`);
+  finish();
+};
+
 run.virtual = () => {
   lab.searches++;
   const [results, ms] = timedSearch();
@@ -88,7 +101,7 @@ run.virtual = () => {
   finish();
 };
 
-// Fix 1 · debounce: search once, 300 ms after the last key press.
+// Fix 03 · debounce: search once, 300 ms after the last key press.
 let timer;
 run.debounce = () => {
   clearTimeout(timer);
@@ -99,7 +112,7 @@ run.debounce = () => {
   }, 300);
 };
 
-// Fix 2 · split the work: 500 products, then a pause, so the browser can handle keys and draw.
+// Fix 04 · yield (split the work): 500 products, then a pause, so the browser can handle keys and draw.
 const pause = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
 run.yield = async () => {
   const my = ++seq;
@@ -128,7 +141,7 @@ run.yield = async () => {
   finish();
 };
 
-// Fix 3 · Web Worker: the search runs on another thread; the results come back in a message.
+// Fix 06 · Web Worker: the search runs on another thread; the results come back in a message.
 let worker;
 if (V === 'worker' || V === 'best') {
   worker = new Worker('worker.js', {type: 'module'});

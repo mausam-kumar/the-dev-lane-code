@@ -15,6 +15,7 @@ const OUT = process.argv[2] ?? join(here, 'captures');
 mkdirSync(OUT, {recursive: true});
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 8613, DEBUG_PORT = 9353, RUNS = Number(process.env.RUNS ?? 5), RATE = 4, KEY_MS = 120, WORD = 'phone case';
+const BACKLOG = process.env.BACKLOG === '1', TRACES = (process.env.TRACES ?? 'slow,best').split(',').filter(Boolean);
 const BUILDS = (process.env.BUILDS ?? 'slow,debounce,yield,worker,virtual,best').split(',');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const started = []; const stopAll = () => { for (const p of started.reverse()) { try { process.kill(p.pid, 'SIGTERM'); } catch {} } };
@@ -63,13 +64,16 @@ async function typeRun(build, trace) {
     await c.send('Tracing.start', {transferMode: 'ReportEvents', traceConfig: {includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'blink.user_timing', 'loading', 'latencyInfo']}});
     await sleep(300);
   }
-  const t0 = Date.now();
+  const t0 = Date.now(); const pend = [];
   for (const ch of WORD) {
     const key = ch === ' ' ? {key: ' ', code: 'Space', keyCode: 32} : {key: ch, code: 'Key' + ch.toUpperCase(), keyCode: ch.toUpperCase().charCodeAt(0)};
-    await c.send('Input.dispatchKeyEvent', {type: 'keyDown', text: ch, unmodifiedText: ch, key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode});
-    await c.send('Input.dispatchKeyEvent', {type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode});
+    // BACKLOG=1: send each key on time without waiting for the page to handle the last one, like a fast human typist
+    const down = c.send('Input.dispatchKeyEvent', {type: 'keyDown', text: ch, unmodifiedText: ch, key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode});
+    if (BACKLOG) { pend.push(down); pend.push(c.send('Input.dispatchKeyEvent', {type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode})); }
+    else { await down; await c.send('Input.dispatchKeyEvent', {type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode}); }
     const next = t0 + KEY_MS * (WORD.indexOf(ch) + 1); await sleep(Math.max(0, next - Date.now()));
   }
+  await Promise.allSettled(pend);
   // wait for the final search (the full word) to finish, then a little longer for its paint
   for (let i = 0; i < 300; i++) { const ok = await evalJ(c, `(() => { const l = __lab; return l.finishT.length && l.finishT.at(-1) > l.inputT.at(-1) && document.getElementById('q').value === ${JSON.stringify(WORD)}; })()`); if (ok) break; await sleep(100); }
   await sleep(1200);
@@ -90,7 +94,7 @@ async function typeRun(build, trace) {
 }
 
 const meta = {captured: new Date().toISOString(), chrome: version?.Browser, cpuSlowdown: RATE, word: WORD, keyEveryMs: KEY_MS, runs: RUNS, products: 20000,
-  label: `Measured · lab page · ${RATE}× CPU slowdown · median of ${RUNS}`};
+  label: `Measured · lab page · ${RATE}× CPU slowdown · median of ${RUNS}`, backlog: BACKLOG};
 // order demo (no slowdown)
 { const c = await newTab(); await c.send('Runtime.enable'); await c.send('Page.navigate', {url: `http://localhost:${PORT}/order.html`}); await sleep(1000);
   meta.order = await evalJ(c, 'window.__order'); await closeTab(c); console.log('order', meta.order.join(' | ')); }
@@ -105,6 +109,6 @@ for (const b of BUILDS) { const a = all[b]; summary.builds[b] = Object.fromEntri
   summary.builds[b].counts = a[0].counts; summary.builds[b].perKeyMedian = a[0].perKey.map((_, i) => r1(med(a.map((x) => x.perKey[i] ?? 0)))); if (a[0].workerMs) summary.builds[b].workerMsMedian = r1(med(a.flatMap((x) => x.workerMs))); }
 writeFileSync(join(OUT, 'summary.json'), JSON.stringify(summary, null, 1));
 writeFileSync(join(OUT, 'runs.json'), JSON.stringify(all));
-for (const b of ['slow', 'best']) { const res = await typeRun(b, true); writeFileSync(join(OUT, `trace-${b}.json`), JSON.stringify({traceEvents: res.traceEvents})); console.log('trace', b, res.traceEvents.length, 'events'); }
+for (const b of TRACES) { const res = await typeRun(b, true); writeFileSync(join(OUT, `trace-${b}.json`), JSON.stringify({traceEvents: res.traceEvents})); console.log('trace', b, res.traceEvents.length, 'events'); }
 console.log(JSON.stringify(summary.builds, (k, v) => (k === 'counts' ? undefined : v), 1));
 process.exit(0);

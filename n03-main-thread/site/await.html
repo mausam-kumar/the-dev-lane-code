@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Await trap</title>
+<style>
+  body{margin:0;background:#0b1020;color:#e6eaf2;font:600 28px Inter,system-ui,sans-serif;display:grid;place-items:center;height:100vh}
+  #n{font:800 220px ui-monospace,Menlo,monospace;color:#7dd3fc;line-height:1}
+  #s{margin-top:24px;color:#94a3b8} #s.busy{color:#fb7185} #s.ok{color:#34d399}
+</style>
+<div style="text-align:center"><div>frames drawn</div><div id="n">0</div><div id="s">idle</div></div>
+<script>
+// A frame counter (requestAnimationFrame), and the same ~3 s of work split two ways.
+let frames = 0; const $n = document.getElementById('n'), $s = document.getElementById('s');
+(function tick() { frames++; $n.textContent = frames; requestAnimationFrame(tick); })();
+const piece = () => { const t = performance.now(); while (performance.now() - t < 10) {} }; // 10 ms of work
+async function trap() {           // await a resolved promise: the rest runs as a microtask, no frame in between
+  $s.textContent = 'await Promise.resolve()'; $s.className = 'busy';
+  await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 300; i++) { piece(); await Promise.resolve(); }
+  $s.textContent = 'done'; $s.className = '';
+}
+async function fixed() {          // await a new task: the browser can draw between pieces
+  $s.textContent = 'await setTimeout(0)'; $s.className = 'ok';
+  await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 300; i++) { piece(); await new Promise((r) => setTimeout(r, 0)); }
+  $s.textContent = 'done'; $s.className = '';
+}
+window.__await = {trap, fixed, frames: () => frames};
+</script>

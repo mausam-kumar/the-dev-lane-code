@@ -20,8 +20,9 @@ export function search(items, query) {
   out.sort((a, b) => b.s - a.s || a.id - b.id);
   return out;
 }
+const esc = (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c] ?? c;
 export function rowHtml(r) {
   let h = '', set = new Set(r.hits);
-  for (let i = 0; i < r.name.length; i++) h += set.has(i) ? `<mark>${r.name[i]}</mark>` : r.name[i];
+  for (let i = 0; i < r.name.length; i++) h += set.has(i) ? `<mark>${esc(r.name[i])}</mark>` : esc(r.name[i]);
   return `<li><span class="n">${h}</span><span class="p">₹${r.price}</span></li>`;
 }
