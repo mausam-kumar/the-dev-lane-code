@@ -1,2 +1,6 @@
-site/big.js
+node_modules/
+dist/
+dist-light/
+dist-server/
 captures/
+src/rest-of-app.js

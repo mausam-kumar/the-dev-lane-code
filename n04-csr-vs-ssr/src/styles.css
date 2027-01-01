@@ -1,0 +1,21 @@
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#15171c;background:#f5f6f8}
+.bar{display:flex;gap:24px;align-items:center;padding:14px 32px;background:#111827;color:#fff}
+.bar b{font-size:20px}.bar span{color:#9ca3af;font-size:14px}
+.product{display:flex;gap:40px;padding:32px;max-width:1200px;margin:0 auto;align-items:flex-start}
+.photo{width:560px;height:420px;border-radius:16px;object-fit:cover;background:#e5e7eb;flex:none}
+.grey{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.info{flex:1}
+h1{font-size:34px;margin:8px 0 4px}
+.price{font-size:28px;font-weight:700;color:#047857;margin:0 0 12px}
+.checked{color:#6b7280;font-size:14px;margin:0 0 8px}
+.about{color:#374151;max-width:460px}
+.buy{margin-top:12px;padding:14px 28px;font-size:18px;font-weight:600;border:0;border-radius:10px;background:#2563eb;color:#fff;cursor:pointer}
+.reviews{max-width:1200px;margin:0 auto;padding:0 32px 48px}
+.reviews article{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px;margin:10px 0}
+.reviews span{color:#f59e0b}.reviews p{margin:4px 0 0;color:#374151}
+.line{height:22px;border-radius:6px;background:#e5e7eb;margin:14px 0;animation:pulse 1.2s infinite}
+.w60{width:60%;height:36px}.w30{width:30%;height:30px}.w80{width:80%}
+
+.buy:disabled { opacity: 0.5; cursor: wait; }
